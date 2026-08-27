@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "OWC Management System",
+    "slug": "owc-management-system",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/logo-images/owc-logo-img.jpg",
+    "scheme": "owcapp",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.owc.management"
+    },
+    "android": {
+      "package": "com.owc.management",
+      "adaptiveIcon": {
+        "backgroundColor": "#003366"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/favicon-images/favicon-img.jpg",
+      "name": "OWC Management System",
+      "shortName": "OWC System",
+      "display": "standalone",
+      "backgroundColor": "#003366",
+      "themeColor": "#003366"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splashscreen-images/owc-logo-splashscreen.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#003366"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
