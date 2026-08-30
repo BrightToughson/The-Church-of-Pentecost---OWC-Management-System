@@ -6,7 +6,7 @@
 CREATE OR REPLACE FUNCTION public.generate_custom_id()
 RETURNS TRIGGER AS $$
 DECLARE
-    chars TEXT := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    chars TEXT := '0123456789';
     new_id TEXT;
     is_unique BOOLEAN := false;
 BEGIN

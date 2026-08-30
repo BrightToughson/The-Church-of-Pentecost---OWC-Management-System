@@ -33,7 +33,7 @@ export default function QuickActions({ actions, isDesktop }: Props) {
               onPress={() => router.push(action.route as any)}
             >
               <View style={[styles.iconCircle, { backgroundColor: `${action.color}15` }]}>
-                <MaterialIcons name={action.icon} size={24} color={action.color} />
+                <Ionicons name={action.icon} size={24} color={action.color} />
               </View>
               <Text style={styles.actionText}>{action.title}</Text>
             </TouchableOpacity>
@@ -65,15 +65,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF',
     padding: 16,
     borderRadius: 16,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 90,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
     borderWidth: 1,
-    borderColor: '#F3F4F6'
+    borderColor: '#F3F4F6',
   },
   iconCircle: {
     width: 44,
@@ -81,13 +83,13 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginBottom: 10,
   },
   actionText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#1F2937',
-    flex: 1,
+    textAlign: 'center',
   },
   noActionsText: {
     color: '#6B7280',

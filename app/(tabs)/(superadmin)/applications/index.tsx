@@ -53,29 +53,23 @@ export default function SuperadminScreen() {
       .eq('id', item.id);
       
     if (error) {
-      Platform.OS === 'web' ? window.alert(error.message) : Alert.alert('Error', error.message);
+      Alert.alert('Error', error.message);
     } else { 
-      Platform.OS === 'web' ? window.alert('Application rejected.') : Alert.alert('Done', 'Application rejected.'); 
+      Alert.alert('Done', 'Application rejected.'); 
       setSelectedApp(null);
       fetchApplications(); 
     }
   };
 
   const handleDelete = async (item: AdminApplication) => {
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Are you sure you want to completely delete ${item.name}'s application?`)) {
-        deleteApplication(item);
-      }
-    } else {
-      Alert.alert(
-        'Delete Application',
-        `Are you sure you want to completely delete ${item.name}'s application?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: () => deleteApplication(item) },
-        ]
-      );
-    }
+    Alert.alert(
+      'Delete Application',
+      `Are you sure you want to completely delete ${item.name}'s application?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteApplication(item) },
+      ]
+    );
   };
 
   const deleteApplication = async (item: AdminApplication) => {
@@ -86,7 +80,7 @@ export default function SuperadminScreen() {
       .eq('id', item.id);
       
     if (error) {
-      Platform.OS === 'web' ? window.alert(error.message) : Alert.alert('Error', error.message);
+      Alert.alert('Error', error.message);
     } else {
       setSelectedApp(null);
       fetchApplications();
@@ -114,11 +108,11 @@ export default function SuperadminScreen() {
       if (!res.ok) throw new Error(result.error ?? 'Approval failed.');
 
       const successMsg = `${item.name} has been approved as ${result.role}.\n\nAdmin ID: ${result.custom_id}\n\nLogin credentials have been emailed to ${item.email}.`;
-      Platform.OS === 'web' ? window.alert(successMsg) : Alert.alert('✅ Account Created', successMsg);
+      Alert.alert('✅ Account Created', successMsg);
       setSelectedApp(null);
       fetchApplications();
     } catch (err: any) {
-      Platform.OS === 'web' ? window.alert(err.message ?? 'Could not approve application.') : Alert.alert('Error', err.message ?? 'Could not approve application.');
+      Alert.alert('Error', err.message ?? 'Could not approve application.');
     } finally {
       setLoading(false);
     }
@@ -128,35 +122,24 @@ export default function SuperadminScreen() {
     item: AdminApplication,
     newStatus: 'approved' | 'rejected'
   ) => {
-    if (Platform.OS === 'web') {
-      const msg = newStatus === 'rejected' 
-        ? `Are you sure you want to reject ${item.name}'s application?`
-        : `This will create a real account for ${item.name} and email them their login credentials.\n\nContinue?`;
-      
-      if (window.confirm(msg)) {
-        if (newStatus === 'rejected') handleReject(item);
-        else handleApprove(item);
-      }
+    if (newStatus === 'rejected') {
+      Alert.alert(
+        'Reject Application',
+        `Are you sure you want to reject ${item.name}'s application?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Reject', style: 'destructive', onPress: () => handleReject(item) },
+        ]
+      );
     } else {
-      if (newStatus === 'rejected') {
-        Alert.alert(
-          'Reject Application',
-          `Are you sure you want to reject ${item.name}'s application?`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Reject', style: 'destructive', onPress: () => handleReject(item) },
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Approve Application',
-          `This will create a real account for ${item.name} and email them their login credentials.\n\nContinue?`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Approve & Create Account', onPress: () => handleApprove(item) },
-          ]
-        );
-      }
+      Alert.alert(
+        'Approve Application',
+        `This will create a real account for ${item.name} and email them their login credentials.\n\nContinue?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Approve & Create Account', onPress: () => handleApprove(item) },
+        ]
+      );
     }
   };
 

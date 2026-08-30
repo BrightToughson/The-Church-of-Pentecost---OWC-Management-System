@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView, KeyboardAvoidingView, Platform, SafeAreaView, ImageBackground } from 'react-native';
 import { Ionicons, MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,10 +43,11 @@ export default function ApplyAdminScreen() {
   const [otp, setOtp] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
+  const [timerInterval, setTimerInterval] = useState<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
 
   React.useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (resendTimer > 0) {
       interval = setInterval(() => {
         setResendTimer(prev => prev - 1);
@@ -66,7 +67,7 @@ export default function ApplyAdminScreen() {
       
       setShowOtpStep(true);
       setResendTimer(30);
-      showAlert('Verification Code Sent', `Please check your email (${email}) for the 6-digit code.`);
+      showAlert('Verification Code Sent', `Please check your email (${email}) for the 6-digit code.\n\nNote: If you don't see it, please check your Spam or Junk folder.`);
     } catch (error: any) {
       console.warn("Failed to send OTP email:", error.message);
       showAlert(
@@ -82,6 +83,12 @@ export default function ApplyAdminScreen() {
     console.log("submitApplication clicked. Validation values:", {name, email, phone, reason, department});
     if (!name || !email || !phone || !reason || !department) {
       showAlert('Error', 'Please fill in all required fields.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      showAlert('Invalid Email', 'Please enter a valid email address (e.g. name@example.com).');
       return;
     }
 
@@ -123,6 +130,15 @@ export default function ApplyAdminScreen() {
       showAlert('Submission Failed', error.message || 'Could not send the application. Please try again.');
     }
   };
+
+  useEffect(() => {
+    if (isSuccess) {
+      const timer = setTimeout(() => {
+        router.replace({ pathname: '/(auth)/welcome', params: { returned: 'true' } });
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [isSuccess, router]);
 
   if (isSuccess) {
     return (

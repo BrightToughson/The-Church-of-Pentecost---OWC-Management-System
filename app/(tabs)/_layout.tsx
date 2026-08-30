@@ -75,27 +75,43 @@ export default function TabLayout() {
             <View style={styles.sidebarMenu}>
               <SidebarItem 
                 title="Dashboard" 
-                route={role === 'Super Admin' ? '/(tabs)/(superadmin)/dashboard' : role === 'Mens' ? '/(tabs)/(departments)/mens/dashboard' : '/(tabs)'} 
+                route={
+                  role === 'Super Admin' 
+                    ? '/(tabs)/(superadmin)/dashboard' 
+                    : role.endsWith('Admin') && role !== 'Admin'
+                    ? `/(tabs)/(departments)/${role.replace(' Admin', '').toLowerCase()}/dashboard`
+                    : '/(tabs)'
+                } 
                 isActive={pathname === '/' || pathname.endsWith('/dashboard')} 
                 icon={<MaterialIcons name="dashboard" size={20} color={pathname === '/' || pathname.endsWith('/dashboard') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
               />
-              <SidebarItem 
-                title="Departments" 
-                route="/(tabs)/departments" 
-                isActive={pathname.startsWith('/departments')} 
-                icon={<Ionicons name="grid" size={20} color={pathname.startsWith('/departments') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
-              />
-              <SidebarItem 
-                title="System Access" 
-                route="/(tabs)/system-access" 
-                isActive={pathname.startsWith('/system-access')} 
-                icon={<MaterialIcons name="security" size={18} color={pathname.startsWith('/system-access') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
-              />
+              {role === 'Super Admin' && (
+                <>
+                  <SidebarItem 
+                    title="Departments" 
+                    route="/(tabs)/departments" 
+                    isActive={pathname.startsWith('/departments')} 
+                    icon={<Ionicons name="grid" size={20} color={pathname.startsWith('/departments') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
+                  />
+                  <SidebarItem 
+                    title="System Access" 
+                    route="/(tabs)/system-access" 
+                    isActive={pathname.startsWith('/system-access')} 
+                    icon={<MaterialIcons name="security" size={18} color={pathname.startsWith('/system-access') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
+                  />
+                </>
+              )}
               <SidebarItem 
                 title="Church Members" 
                 route="/(tabs)/directory" 
                 isActive={pathname.startsWith('/directory')} 
                 icon={<FontAwesome5 name="users" size={18} color={pathname.startsWith('/directory') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
+              />
+              <SidebarItem 
+                title="AI Assistant" 
+                route="/(tabs)/(shared)/ai-assistant" 
+                isActive={pathname.startsWith('/ai-assistant')} 
+                icon={<Ionicons name="sparkles" size={20} color={pathname.startsWith('/ai-assistant') ? GOLD : 'rgba(255,255,255,0.7)'} />} 
               />
               <SidebarItem 
                 title="Files" 
@@ -219,6 +235,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="(shared)/ai-assistant"
+        options={{
+          title: 'AI Assistant',
+          href: null,
+          tabBarIcon: ({ color }) => <Ionicons name="sparkles" size={24} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="(superadmin)/system-access"
         options={{
           title: 'System Access',
@@ -251,6 +275,9 @@ export default function TabLayout() {
       />
       {/* Department Modules (Hidden from Tab Bar, accessed via Dashboard) */}
       <Tabs.Screen name="(departments)/finance/dashboard" options={{ href: null, title: 'Finance' }} />
+      <Tabs.Screen name="(departments)/finance/select-category" options={{ href: null, title: 'Select Category' }} />
+      <Tabs.Screen name="(departments)/finance/spreadsheet-entry" options={{ href: null, title: 'Spreadsheet Entry' }} />
+      <Tabs.Screen name="(departments)/finance/records" options={{ href: null, title: 'Finance Records' }} />
       <Tabs.Screen name="(departments)/welfare/dashboard" options={{ href: null, title: 'Welfare' }} />
       <Tabs.Screen name="(departments)/evangelism/dashboard" options={{ href: null, title: 'Evangelism' }} />
       <Tabs.Screen name="(departments)/childrens/dashboard" options={{ href: null, title: "Children's Ministry" }} />

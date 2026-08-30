@@ -8,14 +8,14 @@ const DEEP_BLUE = '#003366';
 export default function FacilitiesDashboard() {
   return (
     <SafeAreaView style={styles.container}>
-      <DashboardHeader userName="Admin" userRole="Facilities & Property" isDesktop={true} />
+      <DashboardHeader userName="Facilities Admin" userRole="Facilities Admin" isDesktop={true} />
       
       <View style={styles.mainContent}>
         <View style={styles.placeholderContainer}>
           <Ionicons name="construct-outline" size={64} color={DEEP_BLUE} style={{ opacity: 0.5, marginBottom: 16 }} />
-          <Text style={styles.placeholderTitle}>Facilities & Property Dashboard</Text>
+          <Text style={styles.placeholderTitle}>Facilities Dashboard</Text>
           <Text style={styles.placeholderText}>
-            This dashboard is dedicated to the Facilities & Property. Content will be added here soon.
+            This dashboard is dedicated to the Facilities department. Features and tools for this department will be added here soon.
           </Text>
         </View>
       </View>

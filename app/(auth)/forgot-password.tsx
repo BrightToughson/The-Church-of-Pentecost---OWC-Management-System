@@ -55,7 +55,7 @@ export default function ForgotPasswordScreen() {
 
       Alert.alert(
         'Email Sent', 
-        `We have sent a password reset link to the email associated with ${adminId}. Please check your inbox.`,
+        `We have sent a password reset link to the email associated with ${adminId}. Please check your inbox.\n\nNote: If you don't see it, please check your Spam or Junk folder.`,
         [{ text: 'OK', onPress: () => router.replace('/(auth)/sign-in' as any) }]
       );
 

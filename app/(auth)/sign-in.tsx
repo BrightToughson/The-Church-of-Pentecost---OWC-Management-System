@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -32,6 +32,7 @@ export default function SignInScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [capsLockEnabled, setCapsLockEnabled] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
   const router = useRouter();
   const { adminType } = useLocalSearchParams<{ adminType: string }>();
 
@@ -49,10 +50,15 @@ export default function SignInScreen() {
         .rpc('get_auth_identifiers', { p_custom_id: adminId })
         .single();
 
-      if (profileError || !profileData) {
+      const profile = profileData as any;
+
+      if (profileError || !profile) {
         setLoading(false);
-        if (profileError?.message.includes('permission denied')) {
+        const errorMsg = profileError?.message?.toLowerCase() || '';
+        if (errorMsg.includes('permission denied')) {
           setErrorMessage('Database Error: Permission denied. You need to run the SQL command in Supabase to fix RLS permissions.');
+        } else if (errorMsg.includes('failed to fetch') || errorMsg.includes('network request failed')) {
+          setErrorMessage('No Internet Connection: Please check your network and try again.');
         } else {
           setErrorMessage('Sign In Failed: Invalid Administrator ID.');
         }
@@ -60,7 +66,7 @@ export default function SignInScreen() {
       }
 
       const { data: authData, error } = await supabase.auth.signInWithPassword({
-        ...(profileData.email ? { email: profileData.email } : { phone: profileData.phone_number }),
+        ...(profile.email ? { email: profile.email } : { phone: profile.phone_number }),
         password,
       });
 
@@ -82,7 +88,7 @@ export default function SignInScreen() {
         // Mark that they have logged in successfully, so they bypass welcome screen in future
         await AsyncStorage.setItem('@has_seen_welcome', 'true');
         
-        if (profileData.requires_password_change) {
+        if (profile.requires_password_change) {
           router.replace('/(auth)/force-password-change');
           return;
         }
@@ -93,7 +99,12 @@ export default function SignInScreen() {
     } catch (err: any) {
       setLoading(false);
       console.error('Sign in error:', err);
-      setErrorMessage(err.message || 'Could not connect to the database.');
+      const errorMsg = (err.message || '').toLowerCase();
+      if (errorMsg.includes('failed to fetch') || errorMsg.includes('network request failed')) {
+        setErrorMessage('No Internet Connection: Please check your network and try again.');
+      } else {
+        setErrorMessage(err.message || 'Could not connect to the database.');
+      }
     }
   };
 
@@ -132,7 +143,7 @@ export default function SignInScreen() {
             {/* Login Card */}
             <View style={styles.card}>
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>{adminType ? `${adminType} Portal` : 'Admin Portal'}</Text>
+                <Text style={styles.cardTitle}>Admin Portal</Text>
                 <Text style={styles.cardSubtitle}>Sign in to access management systems</Text>
               </View>
 
@@ -156,12 +167,15 @@ export default function SignInScreen() {
                     textContentType="none"
                     importantForAutofill="no"
                     editable={!loading}
+                    returnKeyType="next"
+                    onSubmitEditing={() => (passwordRef.current as any)?.focus()}
                   />
                 </View>
 
                 <View style={styles.inputWrapper}>
                   <Ionicons name="lock-closed-outline" size={20} color="rgba(255,255,255,0.6)" style={styles.inputIcon} />
                   <TextInput
+                    ref={passwordRef}
                     style={styles.input}
                     placeholder="Password"
                     placeholderTextColor="rgba(255,255,255,0.4)"
@@ -173,6 +187,8 @@ export default function SignInScreen() {
                     textContentType="none"
                     importantForAutofill="no"
                     editable={!loading}
+                    returnKeyType="go"
+                    onSubmitEditing={handleSignIn}
                     onKeyPress={(e: any) => {
                       if (Platform.OS === 'web' && e.nativeEvent && typeof e.nativeEvent.getModifierState === 'function') {
                         setCapsLockEnabled(e.nativeEvent.getModifierState('CapsLock'));
@@ -212,15 +228,6 @@ export default function SignInScreen() {
                   onPress={() => router.push('/(auth)/forgot-password')}
                 >
                   <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, fontWeight: '500' }}>Forgot Password?</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={{ marginTop: 24, alignItems: 'center' }}
-                  onPress={() => {
-                    router.replace('/(auth)/select-administration');
-                  }}
-                >
-                  <Text style={{ color: GOLD, fontSize: 15, fontWeight: '600' }}>Return to Select Administration</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity 

@@ -263,7 +263,7 @@ export default function WelcomeScreen() {
                   onPressIn={handlePressIn}
                   onPressOut={handlePressOut}
                   style={[styles.button, styles.primaryButton]}
-                  onPress={() => router.push('/(auth)/select-administration')}
+                  onPress={() => router.push('/(auth)/sign-in')}
                 >
                   <LinearGradient
                     colors={[Colors.light.secondary, '#E5B824']}

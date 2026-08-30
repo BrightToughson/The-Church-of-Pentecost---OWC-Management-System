@@ -8,14 +8,14 @@ const DEEP_BLUE = '#003366';
 export default function LeadershipDashboard() {
   return (
     <SafeAreaView style={styles.container}>
-      <DashboardHeader userName="Admin" userRole="Leadership" isDesktop={true} />
+      <DashboardHeader userName="Leadership Admin" userRole="Leadership Admin" isDesktop={true} />
       
       <View style={styles.mainContent}>
         <View style={styles.placeholderContainer}>
           <Ionicons name="construct-outline" size={64} color={DEEP_BLUE} style={{ opacity: 0.5, marginBottom: 16 }} />
           <Text style={styles.placeholderTitle}>Leadership Dashboard</Text>
           <Text style={styles.placeholderText}>
-            This dashboard is dedicated to the Leadership. Content will be added here soon.
+            This dashboard is dedicated to the Leadership department. Features and tools for this department will be added here soon.
           </Text>
         </View>
       </View>

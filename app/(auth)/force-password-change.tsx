@@ -33,7 +33,8 @@ export default function ForcePasswordChangeScreen() {
   const hasUppercase = /[A-Z]/.test(newPassword);
   const hasNumber = /[0-9]/.test(newPassword);
   const hasSymbol = /[!@#$%^&*(),.?":{}|<>]/.test(newPassword);
-  const isPasswordValid = hasMinLength && hasUppercase && hasNumber && hasSymbol;
+  const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword;
+  const isPasswordValid = hasMinLength && hasUppercase && hasNumber && hasSymbol && passwordsMatch;
 
   const handlePasswordChange = async () => {
     setErrorMessage('');
@@ -184,6 +185,10 @@ export default function ForcePasswordChangeScreen() {
                   <View style={styles.criteriaRow}>
                     <Ionicons name={hasSymbol ? "checkmark-circle" : "ellipse-outline"} size={16} color={hasSymbol ? "#10B981" : "rgba(255,255,255,0.4)"} />
                     <Text style={[styles.criteriaText, hasSymbol && styles.criteriaTextMet]}>One special character</Text>
+                  </View>
+                  <View style={styles.criteriaRow}>
+                    <Ionicons name={passwordsMatch ? "checkmark-circle" : "ellipse-outline"} size={16} color={passwordsMatch ? "#10B981" : "rgba(255,255,255,0.4)"} />
+                    <Text style={[styles.criteriaText, passwordsMatch && styles.criteriaTextMet]}>Passwords match</Text>
                   </View>
                 </View>
 

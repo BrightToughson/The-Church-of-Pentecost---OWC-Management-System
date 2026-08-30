@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { supabase, getUserRole } from '../../lib/supabase';
 
 const DEEP_BLUE = '#003366';
@@ -9,30 +9,34 @@ export default function IndexScreen() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const checkRoleAndRedirect = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session?.user) {
-        router.replace('/(auth)/sign-in');
-        return;
-      }
+  useFocusEffect(
+    useCallback(() => {
+      const checkRoleAndRedirect = async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (!session?.user) {
+          router.replace('/(auth)/sign-in');
+          return;
+        }
 
-      const role = await getUserRole(session.user.id);
-      
-      // Redirect based on exact role
-      if (role === 'Super Admin') {
-        router.replace('/(tabs)/(superadmin)/dashboard');
-      } else if (role === 'Mens') {
-        router.replace('/(tabs)/(departments)/mens/dashboard');
-      } else {
-        // Fallback for other roles until their dashboards are created
-        router.replace('/(tabs)/(superadmin)/dashboard'); // For now, just send them to superadmin or a generic one
-      }
-    };
+        const role = await getUserRole(session.user.id);
+        
+        // Redirect based on exact role
+        if (role === 'Super Admin') {
+          router.replace('/(tabs)/(superadmin)/dashboard');
+        } else if (role !== 'user' && role !== 'Pending' && role !== 'Admin' && role) {
+          // This handles both "Finance Admin" and just "Finance"
+          const deptStr = role.replace(' Admin', '').toLowerCase();
+          router.replace(`/(tabs)/(departments)/${deptStr}/dashboard` as any);
+        } else {
+          // Fallback for generic 'Admin' or 'user' or 'Secretary'
+          router.replace('/(tabs)/(superadmin)/dashboard'); 
+        }
+      };
 
-    checkRoleAndRedirect();
-  }, []);
+      checkRoleAndRedirect();
+    }, [])
+  );
 
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F3F4F6' }}>

@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, Text, ScrollView, SafeAreaView, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../../../../lib/supabase';
-import RefreshSplash from '../../../../components/splash/RefreshSplash';
-import DashboardHeader from '../../../../components/dashboard/DashboardHeader';
-import QuickActions from '../../../../components/dashboard/QuickActions';
-import AttendanceStats, { AttendanceStatsData } from '../../../../components/dashboard/AttendanceStats';
-import OverviewStats, { OverviewStatsData } from '../../../../components/dashboard/OverviewStats';
-import RecentActivities, { ActivityEntry } from '../../../../components/dashboard/RecentActivities';
+import { LinearGradient } from 'expo-linear-gradient';
+import { supabase } from '../../../lib/supabase';
+import Skeleton from '../../../components/ui/Skeleton';
+import DashboardHeader from '../../../components/dashboard/DashboardHeader';
+import QuickActions from '../../../components/dashboard/QuickActions';
+import AttendanceStats, { AttendanceStatsData } from '../../../components/dashboard/AttendanceStats';
+import OverviewStats, { OverviewStatsData } from '../../../components/dashboard/OverviewStats';
+import RecentActivities, { ActivityEntry } from '../../../components/dashboard/RecentActivities';
 
 const GOLD = '#FFD700';
 const DEEP_BLUE = '#003366';
@@ -183,7 +184,47 @@ export default function SuperAdminDashboard() {
   };
 
   if (loading) {
-    return <RefreshSplash />;
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Header Skeleton */}
+          <View style={{ backgroundColor: DEEP_BLUE, padding: 24, paddingTop: 60, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, marginBottom: 24 }}>
+            <Skeleton width={200} height={28} borderRadius={14} style={{ marginBottom: 8, opacity: 0.5 }} />
+            <Skeleton width={120} height={16} borderRadius={8} style={{ opacity: 0.5 }} />
+          </View>
+          
+          <View style={styles.mainContent}>
+            {/* Banner Skeleton */}
+            <View style={[styles.reportBanner, { alignItems: 'center' }]}>
+              <Skeleton width={48} height={48} borderRadius={24} style={{ marginRight: 16 }} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width="80%" height={20} />
+                <Skeleton width="100%" height={16} />
+              </View>
+            </View>
+
+            {/* Quick Actions Skeleton */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 24 }}>
+              {[1, 2, 3, 4].map((i) => (
+                <View key={i} style={{ width: '48%', height: 100, backgroundColor: '#FFF', borderRadius: 16, marginBottom: 16, padding: 16, justifyContent: 'space-between' }}>
+                  <Skeleton width={32} height={32} borderRadius={16} />
+                  <Skeleton width="70%" height={14} />
+                </View>
+              ))}
+            </View>
+            
+            {/* Stats Skeleton */}
+            <View style={{ backgroundColor: '#FFF', borderRadius: 16, padding: 20, marginBottom: 24 }}>
+              <Skeleton width={150} height={20} style={{ marginBottom: 16 }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Skeleton width="45%" height={80} borderRadius={12} />
+                <Skeleton width="45%" height={80} borderRadius={12} />
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 
   const userRole = profile?.role || 'Super Admin';

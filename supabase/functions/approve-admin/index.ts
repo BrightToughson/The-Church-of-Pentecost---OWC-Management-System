@@ -21,6 +21,14 @@ const DEPT_CODE: Record<string, string> = {
   media:       "MED",
   secretariat: "SEC",
   it:          "ITS",
+  childrens:   "CHD",
+  evangelism:  "EVG",
+  facilities:  "FAC",
+  leadership:  "LDR",
+  mens:        "MNS",
+  prayer:      "PRY",
+  reports:     "RPT",
+  womens:      "WMN",
   other:       "ADM",
 };
 
@@ -39,6 +47,15 @@ function getDeptCode(reason: string): string {
     if (lower.includes(key)) return code;
   }
   return "ADM";
+}
+
+function extractDepartment(reason: string): string {
+  // Try to parse "Department/Ministry: {department}\n"
+  const match = reason.match(/Department\/Ministry:\s*(.*?)\n/i);
+  if (match && match[1]) {
+    return match[1].trim();
+  }
+  return "Other";
 }
 
 serve(async (req: Request) => {
@@ -89,16 +106,13 @@ serve(async (req: Request) => {
 
     // 2. Determine role from department mentioned in reason
     const deptCode = getDeptCode(app.reason);
-    const roleMap: Record<string, string> = {
-      FIN: "Finance Admin",
-      WEL: "Admin",
-      PRT: "Admin",
-      MED: "Admin",
-      SEC: "Secretary",
-      ITS: "Admin",
-      ADM: "Admin",
-    };
-    const assignedRole = roleMap[deptCode] ?? "Admin";
+    const departmentStr = extractDepartment(app.reason);
+    
+    // Assign specific Admin role based on department
+    let assignedRole = "Admin";
+    if (departmentStr !== "Other") {
+      assignedRole = `${departmentStr} Admin`;
+    }
 
     // 3. Generate a temporary password
     const tempPassword = generatePassword();

@@ -13,8 +13,9 @@ const GOLD      = '#FFD700';
 
 interface ChurchMember {
   id: string;
-  full_name: string;
-  phone_number: string | null;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
   email: string | null;
   address: string | null;
   gender: string | null;
@@ -46,7 +47,7 @@ export default function DirectoryScreen() {
     const { data, error } = await supabase
       .from('church_members')
       .select('*')
-      .order('full_name', { ascending: true });
+      .order('first_name', { ascending: true });
 
     if (!error && data) {
       setMembers(data);
@@ -65,29 +66,22 @@ export default function DirectoryScreen() {
     const q = text.toLowerCase();
     setFiltered(
       members.filter(m =>
-        m.full_name.toLowerCase().includes(q) ||
-        m.phone_number?.includes(q) ||
+        `${m.first_name} ${m.last_name}`.toLowerCase().includes(q) ||
+        m.phone?.includes(q) ||
         m.email?.toLowerCase().includes(q)
       )
     );
   }, [members]);
 
   const handleDelete = (id: string, name: string) => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm(`Are you sure you want to completely remove ${name} from the directory?`);
-      if (confirmed) {
-        executeDelete(id);
-      }
-    } else {
-      Alert.alert(
-        'Remove Member',
-        `Are you sure you want to completely remove ${name} from the directory?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Remove', style: 'destructive', onPress: () => executeDelete(id) }
-        ]
-      );
-    }
+    Alert.alert(
+      'Remove Member',
+      `Are you sure you want to completely remove ${name} from the directory?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => executeDelete(id) }
+      ]
+    );
   };
 
   const executeDelete = async (id: string) => {
@@ -95,16 +89,13 @@ export default function DirectoryScreen() {
     if (!error) {
       fetchMembers(true);
     } else {
-      if (Platform.OS === 'web') {
-        window.alert(`Error removing member: ${error.message}`);
-      } else {
-        Alert.alert('Error', error.message);
-      }
+      Alert.alert('Error', error.message);
     }
   };
 
   const renderItem = ({ item }: { item: ChurchMember }) => {
-    const initial = item.full_name.charAt(0).toUpperCase();
+    const fullName = `${item.first_name} ${item.last_name}`;
+    const initial = item.first_name.charAt(0).toUpperCase();
 
     return (
       <View style={styles.card}>
@@ -112,11 +103,11 @@ export default function DirectoryScreen() {
           <Text style={styles.avatarText}>{initial}</Text>
         </View>
         <View style={styles.info}>
-          <Text style={styles.name}>{item.full_name}</Text>
+          <Text style={styles.name}>{fullName}</Text>
           <View style={styles.contactRow}>
-            {item.phone_number ? (
+            {item.phone ? (
               <Text style={styles.contactText}>
-                <Ionicons name="call-outline" size={12} color="#9CA3AF" /> {item.phone_number}
+                <Ionicons name="call-outline" size={12} color="#9CA3AF" /> {item.phone}
               </Text>
             ) : null}
             {item.email ? (
@@ -130,7 +121,7 @@ export default function DirectoryScreen() {
           <View style={[styles.statusBadge, { backgroundColor: item.status === 'Active' ? '#D1FAE5' : '#F3F4F6' }]}>
             <Text style={[styles.statusText, { color: item.status === 'Active' ? '#059669' : '#6B7280' }]}>{item.status}</Text>
           </View>
-          <TouchableOpacity onPress={() => handleDelete(item.id, item.full_name)} style={styles.deleteBtn}>
+          <TouchableOpacity onPress={() => handleDelete(item.id, fullName)} style={styles.deleteBtn}>
             <Ionicons name="trash-outline" size={16} color="#EF4444" />
           </TouchableOpacity>
         </View>

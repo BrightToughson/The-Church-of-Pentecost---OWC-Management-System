@@ -13,7 +13,7 @@ interface InactivityWrapperProps {
 export default function InactivityWrapper({ children }: InactivityWrapperProps) {
   const router = useRouter();
   const appState = useRef(AppState.currentState);
-  const inactivityTimer = useRef<NodeJS.Timeout | null>(null);
+  const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backgroundTime = useRef<number | null>(null);
 
   const handleLogout = async () => {

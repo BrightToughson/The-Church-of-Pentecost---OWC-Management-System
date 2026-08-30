@@ -11,8 +11,9 @@ export default function AddMemberScreen() {
   const [loading, setLoading] = useState(false);
   
   const [formData, setFormData] = useState({
-    full_name: '',
-    phone_number: '',
+    first_name: '',
+    last_name: '',
+    phone: '',
     email: '',
     address: '',
     gender: 'Male',
@@ -21,8 +22,8 @@ export default function AddMemberScreen() {
   });
 
   const handleSubmit = async () => {
-    if (!formData.full_name.trim()) {
-      Alert.alert('Error', 'Full name is required.');
+    if (!formData.first_name.trim() || !formData.last_name.trim()) {
+      Alert.alert('Error', 'First name and last name are required.');
       return;
     }
 
@@ -32,41 +33,33 @@ export default function AddMemberScreen() {
     const { data: existing } = await supabase
       .from('church_members')
       .select('id')
-      .ilike('full_name', formData.full_name.trim())
+      .eq('first_name', formData.first_name.trim())
+      .eq('last_name', formData.last_name.trim())
       .limit(1);
 
     if (existing && existing.length > 0) {
       setLoading(false);
-      if (Platform.OS === 'web') {
-        window.alert('A member with this exact name already exists in the directory!');
-      } else {
-        Alert.alert('Duplicate Found', 'A member with this exact name already exists in the directory!');
-      }
+      Alert.alert('Duplicate Found', 'A member with this exact name already exists in the directory!');
       return;
     }
 
     const { error } = await supabase
       .from('church_members')
-      .insert([{ ...formData, full_name: formData.full_name.trim() }]);
+      .insert([{ 
+        ...formData, 
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim()
+      }]);
       
     setLoading(false);
 
     if (error) {
       console.error("Insert error: ", error);
-      if (Platform.OS === 'web') {
-        window.alert(`Error adding member: ${error.message}`);
-      } else {
-        Alert.alert('Error adding member', error.message);
-      }
+      Alert.alert('Error adding member', error.message);
     } else {
-      if (Platform.OS === 'web') {
-        window.alert('Member added successfully!');
-        router.back();
-      } else {
-        Alert.alert('Success', 'Member added successfully!', [
-          { text: 'OK', onPress: () => router.back() }
-        ]);
-      }
+      Alert.alert('Success', 'Member added successfully!', [
+        { text: 'OK', onPress: () => router.back() }
+      ]);
     }
   };
 
@@ -105,12 +98,22 @@ export default function AddMemberScreen() {
             <Text style={styles.sectionTitle}>Personal Details</Text>
             
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Full Name *</Text>
+              <Text style={styles.label}>First Name *</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Enter full name"
-                value={formData.full_name}
-                onChangeText={(text) => setFormData({...formData, full_name: text})}
+                placeholder="Enter first name"
+                value={formData.first_name}
+                onChangeText={(text) => setFormData({...formData, first_name: text})}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Last Name *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter last name"
+                value={formData.last_name}
+                onChangeText={(text) => setFormData({...formData, last_name: text})}
               />
             </View>
 
@@ -137,8 +140,8 @@ export default function AddMemberScreen() {
                 style={styles.input}
                 placeholder="e.g. +233540000000"
                 keyboardType="phone-pad"
-                value={formData.phone_number}
-                onChangeText={(text) => setFormData({...formData, phone_number: text})}
+                value={formData.phone}
+                onChangeText={(text) => setFormData({...formData, phone: text})}
               />
             </View>
 

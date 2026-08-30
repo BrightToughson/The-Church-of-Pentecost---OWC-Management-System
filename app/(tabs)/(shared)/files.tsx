@@ -16,13 +16,15 @@ interface DriveItem {
   parent_id: string | null;
   size_bytes: number | null;
   updated_at: string;
+  storage_path?: string | null;
+  mime_type?: string | null;
 }
 
 export default function FilesScreen() {
   const [items, setItems] = useState<DriveItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentFolderId, setCurrentFolderId] = useState<string>('00000000-0000-0000-0000-000000000000'); // Root ID
-  const [breadcrumb, setBreadcrumb] = useState([{ id: '00000000-0000-0000-0000-000000000000', name: 'My Drive' }]);
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [breadcrumb, setBreadcrumb] = useState([{ id: null as string | null, name: 'My Drive' }]);
   
   // Modal State
   const [isNewModalVisible, setIsNewModalVisible] = useState(false);
@@ -42,19 +44,26 @@ export default function FilesScreen() {
     fetchItems(currentFolderId);
   }, [currentFolderId]);
 
-  const fetchItems = async (folderId: string) => {
+  const fetchItems = async (folderId: string | null) => {
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('drive_items')
         .select('*')
-        .eq('parent_id', folderId)
         .eq('created_by', user.id) // Only show their own files
         .order('item_type', { ascending: false }) // folders first
         .order('name', { ascending: true });
+
+      if (folderId) {
+        query = query.eq('parent_id', folderId);
+      } else {
+        query = query.is('parent_id', null);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setItems(data || []);
@@ -96,12 +105,27 @@ export default function FilesScreen() {
     }
   };
 
-  const handleItemPress = (item: DriveItem) => {
+  const handleItemPress = async (item: DriveItem) => {
     if (item.item_type === 'folder') {
       setCurrentFolderId(item.id);
       setBreadcrumb([...breadcrumb, { id: item.id, name: item.name }]);
     } else {
-      alert(`Opening ${item.name}...`);
+      try {
+        if (!item.storage_path) throw new Error("File path is missing");
+        const { data, error } = await supabase.storage.from('church_drive').createSignedUrl(item.storage_path, 60 * 60);
+        if (error) throw error;
+        if (data?.signedUrl) {
+           if (Platform.OS === 'web') {
+              window.open(data.signedUrl, '_blank');
+           } else {
+              import('react-native').then(({ Linking }) => {
+                 Linking.openURL(data.signedUrl);
+              });
+           }
+        }
+      } catch (err: any) {
+        alert("Failed to open file: " + err.message);
+      }
     }
   };
 
@@ -148,22 +172,41 @@ export default function FilesScreen() {
     }
   };
 
-  const handleUploadFiles = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        multiple: true,
-        copyToCacheDirectory: true
-      });
+  const [isDragging, setIsDragging] = useState(false);
 
-      if (result.canceled) return;
-      if (!result.assets || result.assets.length === 0) return;
+  const handleUploadFiles = async (draggedFiles?: any[]) => {
+    try {
+      let assetsToUpload: any[] = [];
+
+      if (draggedFiles && draggedFiles.length > 0) {
+        // Handle files dropped via drag-and-drop
+        assetsToUpload = draggedFiles.map(file => ({
+          name: file.name,
+          size: file.size,
+          mimeType: file.type,
+          file: file,
+          uri: URL.createObjectURL(file) // Mock URI for consistency
+        }));
+      } else {
+        // Handle files via DocumentPicker
+        const result = await DocumentPicker.getDocumentAsync({
+          multiple: true,
+          copyToCacheDirectory: true
+        });
+
+        if (result.canceled) return;
+        if (!result.assets || result.assets.length === 0) return;
+        assetsToUpload = result.assets;
+      }
+
+      if (assetsToUpload.length === 0) return;
 
       setLoading(true);
 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      for (const asset of result.assets) {
+      for (const asset of assetsToUpload) {
         let fileData: any;
         if (Platform.OS === 'web' && asset.file) {
           fileData = asset.file;
@@ -226,7 +269,7 @@ export default function FilesScreen() {
     }
   };
 
-  const navigateBreadcrumb = (index: number, folderId: string) => {
+  const navigateBreadcrumb = (index: number, folderId: string | null) => {
     setCurrentFolderId(folderId);
     setBreadcrumb(breadcrumb.slice(0, index + 1));
   };
@@ -237,6 +280,50 @@ export default function FilesScreen() {
     else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
     else return (bytes / 1048576).toFixed(1) + ' MB';
   };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    const handleWindowDragOver = (e: any) => {
+      e.preventDefault();
+      setIsDragging(true);
+    };
+
+    const handleWindowDragEnter = (e: any) => {
+      e.preventDefault();
+      setIsDragging(true);
+    };
+
+    const handleWindowDragLeave = (e: any) => {
+      e.preventDefault();
+      if (!e.relatedTarget || e.relatedTarget === document.documentElement) {
+        setIsDragging(false);
+      }
+    };
+
+    const handleWindowDrop = (e: any) => {
+      e.preventDefault();
+      setIsDragging(false);
+      if (e.dataTransfer && e.dataTransfer.files) {
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length > 0) {
+          handleUploadFiles(files);
+        }
+      }
+    };
+
+    window.addEventListener('dragenter', handleWindowDragEnter);
+    window.addEventListener('dragover', handleWindowDragOver);
+    window.addEventListener('dragleave', handleWindowDragLeave);
+    window.addEventListener('drop', handleWindowDrop);
+
+    return () => {
+      window.removeEventListener('dragenter', handleWindowDragEnter);
+      window.removeEventListener('dragover', handleWindowDragOver);
+      window.removeEventListener('dragleave', handleWindowDragLeave);
+      window.removeEventListener('drop', handleWindowDrop);
+    };
+  }, [handleUploadFiles]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -251,7 +338,7 @@ export default function FilesScreen() {
           <TouchableOpacity style={styles.iconButton}>
             <Ionicons name="search" size={20} color="#4B5563" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.newButton, { backgroundColor: '#10B981' }]} onPress={handleUploadFiles}>
+          <TouchableOpacity style={[styles.newButton, { backgroundColor: '#10B981' }]} onPress={() => handleUploadFiles()}>
             <MaterialIcons name="file-upload" size={20} color="#FFF" />
             <Text style={styles.newButtonText}>Upload</Text>
           </TouchableOpacity>
@@ -263,6 +350,13 @@ export default function FilesScreen() {
       </View>
 
       {/* Breadcrumb Navigation */}
+      {isDragging && (
+        <View style={styles.dragOverlay}>
+          <MaterialIcons name="cloud-upload" size={64} color="#FFF" />
+          <Text style={styles.dragText}>Drop files to upload to {breadcrumb[breadcrumb.length - 1].name}</Text>
+        </View>
+      )}
+
       <View style={styles.breadcrumbContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center' }}>
           {breadcrumb.map((crumb, index) => (
@@ -498,6 +592,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 14,
     marginLeft: 4,
+  },
+  dragOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(16, 185, 129, 0.9)', // Emerald green with opacity
+    zIndex: 1000,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    margin: 16,
+    borderWidth: 3,
+    borderColor: '#FFF',
+    borderStyle: 'dashed'
+  },
+  dragText: {
+    color: '#FFF',
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginTop: 16
   },
   breadcrumbContainer: {
     paddingHorizontal: 20,
