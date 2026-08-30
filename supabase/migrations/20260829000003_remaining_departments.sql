@@ -254,9 +254,16 @@ BEGIN
             'room_bookings', 'global_events', 'event_registrations'
         )
     LOOP
+        EXECUTE format('DROP POLICY IF EXISTS "Allow authenticated read" ON public.%I;', t_name);
         EXECUTE format('CREATE POLICY "Allow authenticated read" ON public.%I FOR SELECT USING (auth.role() = ''authenticated'');', t_name);
+        
+        EXECUTE format('DROP POLICY IF EXISTS "Allow authenticated insert" ON public.%I;', t_name);
         EXECUTE format('CREATE POLICY "Allow authenticated insert" ON public.%I FOR INSERT WITH CHECK (auth.role() = ''authenticated'');', t_name);
+        
+        EXECUTE format('DROP POLICY IF EXISTS "Allow authenticated update" ON public.%I;', t_name);
         EXECUTE format('CREATE POLICY "Allow authenticated update" ON public.%I FOR UPDATE USING (auth.role() = ''authenticated'');', t_name);
+        
+        EXECUTE format('DROP POLICY IF EXISTS "Allow authenticated delete" ON public.%I;', t_name);
         EXECUTE format('CREATE POLICY "Allow authenticated delete" ON public.%I FOR DELETE USING (auth.role() = ''authenticated'');', t_name);
     END LOOP;
 END $$;
