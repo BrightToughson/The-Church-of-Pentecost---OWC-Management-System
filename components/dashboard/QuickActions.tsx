@@ -9,7 +9,8 @@ const GOLD = '#FFD700';
 interface Action {
   title: string;
   icon: any;
-  route: string;
+  route?: string;
+  onPress?: () => void;
   color: string;
 }
 
@@ -30,7 +31,13 @@ export default function QuickActions({ actions, isDesktop }: Props) {
             <TouchableOpacity 
               key={index} 
               style={[styles.actionButton, { width: isDesktop ? '31%' : '48%' }]} 
-              onPress={() => router.push(action.route as any)}
+              onPress={() => {
+                if (action.onPress) {
+                  action.onPress();
+                } else if (action.route) {
+                  router.push(action.route as any);
+                }
+              }}
             >
               <View style={[styles.iconCircle, { backgroundColor: `${action.color}15` }]}>
                 <Ionicons name={action.icon} size={24} color={action.color} />

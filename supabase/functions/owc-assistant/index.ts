@@ -49,6 +49,16 @@ Always format your responses in beautiful Markdown.`;
       systemInstruction = `You are the Youth Ministry Assistant for Oyarifa Worship Centre (OWC). 
 You help the Youth Pastor and administrators manage youth events, welfare, and spiritual growth.
 Always format your responses in beautiful Markdown.`;
+    } else if (departmentRole?.includes('Welfare')) {
+      transactionsPromise = supabase
+        .from('welfare_applications')
+        .select('id, full_name, reason_for_help, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+        
+      systemInstruction = `You are the Welfare Department Assistant for Oyarifa Worship Centre (OWC). 
+You help the Welfare officers manage member assistance applications, evaluate needs, and monitor financial requests sent to finance.
+Always format your responses in beautiful Markdown.`;
     }
 
     // Fetch past chat history concurrently
@@ -66,6 +76,8 @@ Always format your responses in beautiful Markdown.`;
     
     if (departmentRole?.includes('Finance') && transactionsRes.data?.length) {
       extraContext = `\n\nHere is the recent financial ledger data:\n${JSON.stringify(transactionsRes.data)}`;
+    } else if (departmentRole?.includes('Welfare') && transactionsRes.data?.length) {
+      extraContext = `\n\nHere are the recent welfare applications:\n${JSON.stringify(transactionsRes.data)}`;
     }
 
     const fullInstruction = systemInstruction + extraContext + 

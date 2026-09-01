@@ -15,11 +15,13 @@ type WelfareCase = {
   date_resolved: string;
   created_at: string;
   member: { first_name: string, last_name: string };
+  application?: { full_name: string };
 };
 
 export default function WelfareCases() {
   const router = useRouter();
   const [cases, setCases] = useState<WelfareCase[]>([]);
+  const [filteredCases, setFilteredCases] = useState<WelfareCase[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -29,12 +31,14 @@ export default function WelfareCases() {
         .from('welfare_cases')
         .select(`
           *,
-          member:church_members(first_name, last_name)
+          member:profiles(first_name, last_name),
+          application:welfare_applications(full_name)
         `)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
       setCases(data || []);
+      setFilteredCases(data || []);
     } catch (err: any) {
       Alert.alert('Error', err.message);
     } finally {
@@ -46,26 +50,43 @@ export default function WelfareCases() {
     fetchCases();
   }, []);
 
-  const filteredCases = cases.filter(c => 
-    c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (c.member && `${c.member.first_name} ${c.member.last_name}`.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  useEffect(() => {
+    if (searchQuery.trim() === '') {
+      setFilteredCases(cases);
+    } else {
+      const lowerQ = searchQuery.toLowerCase();
+      const filtered = cases.filter(c => {
+        const titleMatch = c.title.toLowerCase().includes(lowerQ);
+        const memName = c.member ? `${c.member.first_name} ${c.member.last_name}`.toLowerCase() : '';
+        const appName = c.application ? c.application.full_name.toLowerCase() : '';
+        return titleMatch || memName.includes(lowerQ) || appName.includes(lowerQ);
+      });
+      setFilteredCases(filtered);
+    }
+  }, [searchQuery, cases]);
 
   const getStatusColor = (status: string) => {
-    if (status === 'Pending') return '#F59E0B';
-    if (status === 'Approved') return '#059669';
-    if (status === 'Resolved') return '#3B82F6';
-    if (status === 'Rejected') return '#DC2626';
-    return '#6B7280';
+    switch(status) {
+      case 'Approved':
+      case 'Paid':
+        return '#10B981';
+      case 'Pending Review':
+      case 'Pending':
+        return '#F59E0B';
+      case 'Rejected':
+        return '#EF4444';
+      default:
+        return '#6B7280';
+    }
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color="#1F2937" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Welfare Cases</Text>
+        <Text style={styles.headerTitle}>Financial Requests</Text>
         <TouchableOpacity style={styles.addButton} onPress={() => router.push('/(tabs)/(departments)/welfare/add-case')}>
           <Ionicons name="add" size={24} color={DEEP_BLUE} />
         </TouchableOpacity>
@@ -75,7 +96,7 @@ export default function WelfareCases() {
         <Ionicons name="search" size={20} color="#9CA3AF" style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by title or member..."
+          placeholder="Search by title or applicant..."
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
@@ -89,14 +110,17 @@ export default function WelfareCases() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.card}>
+            <TouchableOpacity 
+              style={styles.card}
+              onPress={() => router.push(`/(tabs)/(departments)/welfare/case/${item.id}`)}
+            >
               <View style={[styles.iconBox, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="medical" size={24} color="#D97706" />
+                <Ionicons name="cash-outline" size={24} color="#D97706" />
               </View>
               <View style={styles.cardContent}>
                 <Text style={styles.cardTitle}>{item.title}</Text>
                 <Text style={styles.cardSubtitle}>
-                  {item.member ? `${item.member.first_name} ${item.member.last_name}` : 'Unknown Member'}
+                  {item.application ? item.application.full_name : (item.member ? `${item.member.first_name} ${item.member.last_name}` : 'Unknown Applicant')}
                 </Text>
                 {item.requested_amount ? (
                   <Text style={styles.amountText}>₵{item.requested_amount.toFixed(2)}</Text>

@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, ActivityIndicator, Platform, Alert, RefreshControl } from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import DashboardHeader from '../../../../components/dashboard/DashboardHeader';
 import QuickActions from '../../../../components/dashboard/QuickActions';
 import { supabase, getUserRole } from '../../../../lib/supabase';
-import Colors from '../../../../constants/Colors';
 
 const DEEP_BLUE = '#003366';
 const GOLD = '#FFD700';
@@ -21,9 +20,21 @@ type Transaction = {
   status: 'pending' | 'approved' | 'rejected';
 };
 
+type WelfarePayout = {
+  id: string;
+  title: string;
+  requested_amount: number;
+  status: string;
+  finance_status: string;
+  created_at: string;
+  application: { full_name: string };
+};
+
 export default function FinanceDashboard() {
   const router = useRouter();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [welfarePayouts, setWelfarePayouts] = useState<WelfarePayout[]>([]);
+  
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [role, setRole] = useState('user');
@@ -41,7 +52,6 @@ export default function FinanceDashboard() {
         .limit(20);
 
       if (error) throw error;
-
       setTransactions(data || []);
 
       // Calculate totals for the current month
@@ -54,17 +64,26 @@ export default function FinanceDashboard() {
       (data || []).forEach(tx => {
         const txDate = new Date(tx.transaction_date);
         if (txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
-           // Only count approved expenses or any income
-           if (tx.type === 'income') {
-             inc += Number(tx.amount);
-           } else if (tx.type === 'expense' && tx.status === 'approved') {
-             exp += Number(tx.amount);
-           }
+           if (tx.type === 'income') inc += Number(tx.amount);
+           else if (tx.type === 'expense' && tx.status === 'approved') exp += Number(tx.amount);
         }
       });
 
       setTotalIncome(inc);
       setTotalExpenses(exp);
+      
+      // Fetch Pending Welfare Payouts
+      const { data: payouts, error: pErr } = await supabase
+        .from('welfare_cases')
+        .select(`
+          *,
+          application:welfare_applications(full_name)
+        `)
+        .eq('status', 'Approved') // Approved by Welfare
+        .order('created_at', { ascending: true });
+
+      if (pErr) throw pErr;
+      setWelfarePayouts(pErr ? [] : payouts);
 
     } catch (err: any) {
       Alert.alert('Error', err.message);
@@ -94,20 +113,44 @@ export default function FinanceDashboard() {
 
   const balance = totalIncome - totalExpenses;
 
-  const handleUpdateStatus = async (id: string, newStatus: 'approved' | 'rejected') => {
+  const handleProcessWelfare = async (payout: WelfarePayout, markAs: 'Paid' | 'Rejected') => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
-      
-      const { error } = await supabase
-        .from('finance_transactions')
-        .update({ status: newStatus, approved_by: user.id })
-        .eq('id', id);
 
-      if (error) throw error;
+      // Update welfare case status
+      const { error: wErr } = await supabase
+        .from('welfare_cases')
+        .update({ 
+          finance_status: markAs,
+          finance_processed_by: user.id,
+          paid_date: new Date().toISOString()
+        })
+        .eq('id', payout.id);
+
+      if (wErr) throw wErr;
+
+      // If Paid, automatically insert an expense transaction
+      if (markAs === 'Paid') {
+        const { error: tErr } = await supabase
+          .from('finance_transactions')
+          .insert([{
+            type: 'expense',
+            category: 'Welfare / Charity',
+            amount: payout.requested_amount,
+            transaction_date: new Date().toISOString().split('T')[0],
+            description: `Welfare Payout: ${payout.title} for ${payout.application?.full_name}`,
+            status: 'approved',
+            entered_by: user.id,
+            approved_by: user.id
+          }]);
+        if (tErr) console.error("Failed to insert transaction log", tErr);
+      }
+
+      Alert.alert('Success', `Welfare request marked as ${markAs}`);
       fetchFinancials();
     } catch (err: any) {
-      Alert.alert('Error updating transaction', err.message);
+      Alert.alert('Error', err.message);
     }
   };
 
@@ -177,8 +220,39 @@ export default function FinanceDashboard() {
           <StatCard title="Net Balance" amount={balance} type="balance" icon="wallet" color={DEEP_BLUE} />
         </View>
 
-
-
+        {welfarePayouts.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { marginTop: 30, marginBottom: 16 }]}>Pending Welfare Payouts</Text>
+            <View style={styles.card}>
+              {welfarePayouts.filter(p => p.finance_status === 'Pending').length === 0 ? (
+                <Text style={styles.emptyText}>All welfare payouts processed.</Text>
+              ) : (
+                welfarePayouts.filter(p => p.finance_status === 'Pending').map((payout, index) => (
+                  <View key={payout.id} style={[styles.txRow, index === welfarePayouts.length - 1 && { borderBottomWidth: 0 }]}>
+                    <View style={[styles.txIcon, { backgroundColor: '#FEF3C7' }]}>
+                      <Ionicons name="cash" size={20} color="#D97706" />
+                    </View>
+                    <View style={styles.txDetails}>
+                      <Text style={styles.txCategory}>{payout.title}</Text>
+                      <Text style={styles.txDate}>{payout.application?.full_name} • Welfare Approved</Text>
+                    </View>
+                    <View style={styles.txRight}>
+                      <Text style={styles.txAmount}>₵{payout.requested_amount.toFixed(2)}</Text>
+                      <View style={styles.actionButtons}>
+                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#10B981' }]} onPress={() => handleProcessWelfare(payout, 'Paid')}>
+                          <Text style={styles.statusText}>PAY</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#EF4444' }]} onPress={() => handleProcessWelfare(payout, 'Rejected')}>
+                          <Text style={styles.statusText}>REJECT</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -189,17 +263,11 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 20, paddingBottom: 60, maxWidth: 1200, alignSelf: 'center', width: '100%' },
   topActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 },
   sectionTitle: { fontSize: 20, fontWeight: '700', color: DEEP_BLUE },
-  actionBtnPrimary: { backgroundColor: DEEP_BLUE, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, gap: 6 },
-  actionBtnPrimaryText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
-  actionBtnSecondary: { backgroundColor: '#FFF', borderWidth: 1, borderColor: DEEP_BLUE, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, gap: 6 },
-  actionBtnSecondaryText: { color: DEEP_BLUE, fontWeight: '600', fontSize: 14 },
-  
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   statCard: { flex: 1, minWidth: 200, backgroundColor: '#FFF', borderRadius: 16, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
   statIconContainer: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
   statTitle: { fontSize: 14, color: '#64748B', fontWeight: '500', marginBottom: 4 },
   statAmount: { fontSize: 28, fontWeight: '800' },
-  
   card: { backgroundColor: '#FFF', borderRadius: 16, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
   txRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   txIcon: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
@@ -208,8 +276,8 @@ const styles = StyleSheet.create({
   txDate: { fontSize: 13, color: '#64748B' },
   txRight: { alignItems: 'flex-end' },
   txAmount: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  statusText: { fontSize: 10, fontWeight: '700' },
   actionButtons: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  actionBtn: { padding: 4, borderRadius: 4 }
+  actionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  statusText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  emptyText: { padding: 20, textAlign: 'center', color: '#64748B', fontStyle: 'italic' }
 });
